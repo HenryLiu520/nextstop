@@ -1,0 +1,17 @@
+*
+!mobile/
+mobile/*
+!mobile/Dockerfile
+!mobile/index.html
+!mobile/nginx.conf
+!mobile/package.json
+!mobile/package-lock.json
+!mobile/src/
+!mobile/src/**
+!mobile/vite.config.js
+!product/
+product/*
+!product/demo/
+product/demo/*
+!product/demo/index.html
+!product/demo/personal-state.js

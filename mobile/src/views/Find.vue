@@ -74,7 +74,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { computed, ref, onMounted, watch } from 'vue'
 import { api, errorText } from '../api.js'
 import { t } from '../i18n.js'
 import '../../../product/demo/personal-state.js'
@@ -82,7 +82,7 @@ import '../../../product/demo/personal-state.js'
 const today = () => new Date().toISOString().slice(0, 10)
 const pad = (n) => String(n).padStart(2, '0')
 
-const rooms = ref([])
+const results = ref([])
 const buildings = ref([])
 const building = ref('')
 const useTime = ref(false)
@@ -90,6 +90,9 @@ const date = ref(today())
 const from = ref('09:00')
 const to = ref('10:50')
 const error = ref('')
+const rooms = computed(() => results.value.filter((room) =>
+  (!building.value || room.building === building.value) && (!useTime.value || room.free === true)
+))
 
 const hours = Array.from({ length: 13 }, (_, i) => `${pad(i + 8)}:00`)
 const toOptions = Array.from({ length: 12 }, (_, i) => `${pad(i + 9)}:50`)
@@ -97,21 +100,26 @@ const toOptions = Array.from({ length: 12 }, (_, i) => `${pad(i + 9)}:50`)
 const floorText = (room) => (room.floor ? `${t('room.floor')} ${room.floor}` : '')
 
 async function load() {
+  const request = ++latestRequest
   error.value = ''
   try {
     const params = useTime.value ? { date: date.value, from: from.value, to: to.value } : {}
     const { data } = await api.get('/rooms/overview', { params })
-    let profile = 'device'
-    try { profile = JSON.parse(localStorage.getItem('ec.user') || '{}').username || profile } catch {}
-    rooms.value = (data || []).map(r => globalThis.NextStopPersonal.score(r, profile))
-      .filter((r) => !building.value || r.building === building.value)
+    if (request !== latestRequest) return
+
+    const { score, currentProfile } = globalThis.NextStopPersonal
+    const profile = currentProfile()
+    results.value = (data || []).map((room) => score(room, profile))
   } catch (e) {
+    if (request !== latestRequest) return
+
     error.value = errorText(e)
-    rooms.value = []
+    results.value = []
   }
 }
 
-watch([building, useTime, date, from, to], load)
+let latestRequest = 0
+watch([useTime, date, from, to], load)
 
 onMounted(async () => {
   try {

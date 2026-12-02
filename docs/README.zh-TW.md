@@ -57,6 +57,6 @@
 上面引到的圖放在 `../product/`（prototype 的截圖和那一頁 PDF）和
 [`diagrams/`](diagrams/)（schema 圖和架構圖，由指令碼生成）。
 
-## 關於兩個舊客戶端
+## 儲存庫元件
 
-`../frontend/` 和 `../mobile/` 是介面搬到 [`../web/`](../web/) 之前做的桌面端和手機端。它們仍然跑在同一個資料層上，留著它們是因為可用性那部分工作和它的測試都在它們旁邊。新的介面工作在 `web/` 裡做。
+[桌面端](../frontend/)和[手機端](../mobile/)共用 Spring Boot 服務。手機端也透過 `/demo/` 提供四頁示範。[架構](architecture.zh-TW.md)

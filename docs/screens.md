@@ -2,11 +2,7 @@
 
 **English** · [简体中文](screens.zh-CN.md) · [繁體中文](screens.zh-TW.md)
 
-NextStop is one page with four tabs. A day is a column of blocks with walking
-time in the seams between them. Every action lives inside the block it changes.
-
-This is the contract that `product/demo/index.html` already obeys. Where the
-prototype and this text disagree, the prototype wins and this file gets fixed.
+The four-tab demo presents a sample schedule and demonstrates the interactions below. The [architecture guide](architecture.md) tracks what the current branch implements.
 
 ## 1. Four tabs, nothing else
 

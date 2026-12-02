@@ -18,6 +18,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
@@ -49,6 +50,7 @@ class AvailabilityServiceTest {
     @Autowired private ClassSlotRepository slots;
     @Autowired private RoomUpdateRepository updates;
     @Autowired private AppProps props;
+    @Autowired private JdbcTemplate jdbc;
 
     private Room room;
 
@@ -106,9 +108,11 @@ class AvailabilityServiceTest {
     void releaseOnlyCancelsAnAdminAddition() {
         update(RoomUpdate.ChangeType.USE, "14:00", "15:00");
         boolean before = hasWindowCovering(at("14:30", 20), 14 * 60 + 30, 14 * 60 + 50);
+        assertEquals("admin", blockState(14));
 
         update(RoomUpdate.ChangeType.RELEASE, "14:00", "15:00");
         boolean after = hasWindowCovering(at("14:30", 20), 14 * 60 + 30, 14 * 60 + 50);
+        assertEquals("free", blockState(14));
 
         assertFalse(before, "管理员加上的占用生效后，14:30 不该算可用");
         assertTrue(after, "撤销这次添加之后，14:30 应恢复可用");
@@ -128,6 +132,25 @@ class AvailabilityServiceTest {
         assertFalse(hasWindowCovering(ra, 14 * 60 + 30, 14 * 60 + 50),
                 "学校课表是权威来源：管理员发布的释放不能把课表里已有的课挖掉");
         assertEquals("IN_USE", ra.status());
+        assertEquals("school", blockState(14));
+    }
+
+    @Test
+    void viewIgnoresExpiredAdministrativeAdditions() {
+        update(RoomUpdate.ChangeType.USE, "14:00", "15:00");
+        assertEquals("admin", blockState(14));
+        jdbc.update("""
+                UPDATE room_updates
+                SET expires_at = (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Hong_Kong') - interval '1 day'
+                WHERE room_id = ? AND slot_date = ?
+                """, room.getId(), date);
+        assertEquals("free", blockState(14));
+    }
+
+    private String blockState(int hour) {
+        return jdbc.queryForObject("""
+                SELECT state FROM room_block_state WHERE room_id = ? AND block_date = ? AND hour = ?
+                """, String.class, room.getId(), date, hour);
     }
 
     @Test

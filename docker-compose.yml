@@ -39,6 +39,11 @@ services:
       SPRING_DATASOURCE_USERNAME: ec
       SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD:-ec_dev_password}
       APP_UPLOAD_DIR: /app/uploads/review-photos
+      SERVER_ADDRESS: 0.0.0.0
+      TZ: Asia/Hong_Kong
+      APP_SCHOOL_FEED_ENABLED: ${SCHOOL_FEED_ENABLED:-false}
+      APP_SCHOOL_FEED_BASE_URL: http://mock:9000
+      APP_SCHOOL_FEED_API_KEY: ${MOCK_API_KEY:-hku-demo-key}
       # Only matters if someone opens the API from another origin; the two web
       # containers talk to the backend through their own proxy, so they are same-origin.
       APP_CORS_ALLOWED_ORIGIN: ${PUBLIC_ORIGIN:-http://localhost:5173}
@@ -60,7 +65,9 @@ services:
 
   # ---------------------------------------------------------------- phone client
   mobile:
-    build: ./mobile
+    build:
+      context: .
+      dockerfile: mobile/Dockerfile
     ports:
       - "${MOBILE_PORT:-5174}:80"
     restart: unless-stopped

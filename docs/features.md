@@ -2,10 +2,7 @@
 
 **English** · [简体中文](features.zh-CN.md) · [繁體中文](features.zh-TW.md)
 
-NextStop is one screen with six moments in it. This document walks the moments in
-the order a student hits them: the day is revealed, read as one card, followed
-through four actions, repaired when reality moves, edited a day ahead, and tuned
-in a page that is mostly tuning itself.
+Day and Plan demonstrate editing a sample schedule, Find queries the shared room service, and Me shows prototype preferences. The planning and full repair specifications are described in [the algorithm guide](algorithm.md).
 
 The argument for the product existing is in [`why.md`](why.md). The planning and
 repair mechanics are in [`algorithm.md`](algorithm.md) and are not repeated here.
@@ -43,7 +40,7 @@ The first open of the day is the only open that computes anything.
 
 | Feature | What it does | What you see | Depends on |
 |---|---|---|---|
-| Reveal once | plans the whole day on the first open and never plans it again | a finished day, with no spinner and no blank form | Specified. The planner is a stub, see section 9 of the algorithm |
+| Reveal once | plans the whole day on the first open and never plans it again | a finished day, with no spinner and no blank form | Specified. The demo uses a sample day. See section 9 of the algorithm |
 | One location read | reads position once, at reveal, and does not track | nothing afterwards, and no second permission prompt | Specified |
 | Fallback without location | falls back to the building of the last class, then to three building names | three names, which is the only question the day asks | Specified |
 | Ends at the last commitment | ends the plan at the last thing the student promised to attend, not at a closing time | "until 18:20" that follows a timetable instead of a clock | Built as a bound, anchors from the sample feed |
@@ -176,7 +173,7 @@ Stated once, so that no row above is read as further than it goes.
 
 | Not built | Where it would land |
 |---|---|
-| The planner behind the reveal | section 9 of [`algorithm.md`](algorithm.md). The stub fills one study stop per gap |
+| The planner behind the reveal | section 9 of [`algorithm.md`](algorithm.md). The demo uses predefined study stops |
 | The repair ladder, the identity test, the neighbour check | sections 4 and 5 of the algorithm. Deviation is one fixed edge shift |
 | The four metrics | not instrumented, so every number about repair is an illustration |
 | Booking anything | 一键预约 is a label with no service behind it |

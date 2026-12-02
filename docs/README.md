@@ -61,8 +61,6 @@ costs, and what was rejected.
 Figures referenced above live in `../product/` (prototype screenshots and the one page PDF) and in
 [`diagrams/`](diagrams/) (the schema and architecture diagrams, generated from scripts).
 
-## A note on the two older clients
+## Repository components
 
-`../frontend/` and `../mobile/` are the desktop and phone clients built before the interface moved
-to [`../web/`](../web/). They still run against the same data layer, and they are kept because the
-availability work and its tests live with them. New interface work happens in `web/`.
+The [desktop client](../frontend/) and [mobile client](../mobile/) share the Spring Boot service. The mobile build also serves the connected four-tab prototype under `/demo/`. [Architecture](architecture.md)

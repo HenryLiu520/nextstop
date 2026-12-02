@@ -12,11 +12,13 @@ sends the same token to the same `/api` end points.
 
 ```bash
 cd mobile
-npm install
+npm ci
 npm run dev      # http://localhost:5174
 ```
 
 The backend has to be running (`./scripts/start-all.sh` or `./scripts/start-backend.sh`).
+
+Open `http://localhost:5174/demo/` for the four-tab prototype with embedded Find. The standalone finder is at `http://localhost:5174/`. Both share local room-scoring history when opened from this origin.
 
 Demo account: `user1` / `user123`.
 
@@ -36,9 +38,9 @@ client: it is not a one-thumb task, and hiding it here keeps the mobile app a st
 |---|---|---|
 | ![Find](docs/screen-find.png) | ![Room](docs/screen-room.png) | ![Photo](docs/screen-photo.jpg) |
 
-## Verified
+## Earlier screen walkthrough
 
-Driven with Playwright in an iPhone 13 viewport (`390 × 844`, DPR 3):
+The recorded walkthrough used Playwright in an iPhone 13 viewport (`390 × 844`, DPR 3):
 
 - sign in as `user1`, then the search returns 3 rooms free for 15:00–16:50 on 2026-10-22
 - `KB-110`: 10 timetable cells, 2 blocked (09:00–12:50 and 14:00–15:50), 1 review

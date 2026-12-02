@@ -2,9 +2,7 @@
 
 [English](screens.md) · **简体中文** · [繁體中文](screens.zh-TW.md)
 
-NextStop 是一个页面，四个 tab。一天是一列块，块与块之间的接缝里是步行时间。每一个动作都住在它所改动的那个块里。
-
-这是 `product/demo/index.html` 已经遵守的约定。原型与本文不一致时，原型胜出，本文被修正。
+四页演示使用样例日程，展示以下交互。[架构说明](architecture.zh-CN.md)记录当前分支的实现范围。
 
 ## 1. 四个 tab，没有别的
 

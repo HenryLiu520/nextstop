@@ -59,6 +59,6 @@
 上面引到的图放在 `../product/`（prototype 的截图和那一页 PDF）和
 [`diagrams/`](diagrams/)（schema 图和架构图，由脚本生成）。
 
-## 关于两个旧客户端
+## 仓库组件
 
-`../frontend/` 和 `../mobile/` 是界面搬到 [`../web/`](../web/) 之前做的桌面端和手机端。它们仍然跑在同一个数据层上，留着它们是因为可用性那部分工作和它的测试都在它们旁边。新的界面工作在 `web/` 里做。
+[桌面端](../frontend/)和[移动端](../mobile/)共用 Spring Boot 服务。移动端同时通过 `/demo/` 提供四页演示。[架构](architecture.zh-CN.md)

@@ -2,14 +2,36 @@
 (function (root) {
   const WEIGHTS = Object.freeze({familiar: .20, quiet: .20, desk: .15, sockets: .15, aircon: .10, space: .10, light: .10});
   const MIN_STUDY_MINUTES = 15;
+  const sessionStates = new Map();
   const codeKey = value => String(value).toLowerCase().replace(/[^a-z0-9]/g, '');
   const isStudyDuration = minutes => Number.isFinite(minutes) && minutes >= MIN_STUDY_MINUTES;
   const key = profile => 'ns.personal.v1:' + encodeURIComponent(profile || 'device');
-  function load(profile) {
-    try { return JSON.parse(root.localStorage.getItem(key(profile))) || {visits: {}, rejections: []}; }
-    catch { return {visits: {}, rejections: []}; }
+  function currentProfile() {
+    try { return JSON.parse(root.localStorage.getItem('ec.user'))?.username || 'device'; }
+    catch { return 'device'; }
   }
-  function save(profile, state) { root.localStorage.setItem(key(profile), JSON.stringify(state)); }
+  function load(profile) {
+    const storageKey = key(profile);
+    let saved = sessionStates.get(storageKey);
+    if (saved === undefined) {
+      try { saved = root.localStorage.getItem(storageKey); } catch {}
+    }
+    try {
+      const state = JSON.parse(saved);
+      if (state && state.visits && Array.isArray(state.rejections)) return state;
+    } catch {}
+    return {visits: {}, rejections: []};
+  }
+  function save(profile, state) {
+    const storageKey = key(profile);
+    const value = JSON.stringify(state);
+    try {
+      root.localStorage.setItem(storageKey, value);
+      sessionStates.delete(storageKey);
+    } catch {
+      sessionStates.set(storageKey, value);
+    }
+  }
   function recordVisit(building, profile) {
     const state = load(profile);
     state.visits[building] = (state.visits[building] || 0) + 1;
@@ -41,5 +63,8 @@
     return {...room, score: sPrime === null ? null : Math.round(sPrime * 100) / 10, staticScore: S,
       sPrime, nEff, familiarity: factors.familiar};
   }
-  root.NextStopPersonal = Object.freeze({WEIGHTS, MIN_STUDY_MINUTES, isStudyDuration, load, recordVisit, recordRejection, undoRejection, score});
+  root.NextStopPersonal = Object.freeze({
+    WEIGHTS, MIN_STUDY_MINUTES, isStudyDuration, currentProfile,
+    load, recordVisit, recordRejection, undoRejection, score
+  });
 })(globalThis);

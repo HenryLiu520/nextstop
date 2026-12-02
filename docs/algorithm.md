@@ -2,8 +2,7 @@
 
 **English** · [简体中文](algorithm.zh-CN.md) · [繁體中文](algorithm.zh-TW.md)
 
-How a day is planned from a fixed timetable, and how that plan is repaired when reality moves. This is a design document. The prototype planner is a stub (section 9), so nothing here is a
-measured result. The claim it exists to support is one sentence: when something deviates, the system changes the fewest stops it can, and fewer than a full recompute would.
+This design describes how NextStop can generate a plan from a timetable and repair it with the fewest possible changes. Section 9 describes the behavior available in the prototype.
 
 ## 1. Problem statement
 
@@ -180,7 +179,7 @@ in places where nothing was wrong, and each difference costs the student a re-re
 
 ## 7. A worked example
 
-Illustrative example, not a measured result. The numbers were chosen to be walkable, and the planner that would produce them is the stub described in section 9.
+This is a synthetic example of the repair design.
 
 Anchors: 09:00 to 10:00 COMP1100 in CSIT, 11:00 to 12:00 MATH1013 in KB, 13:00 to 14:00 COMP2100 in CSIT, 16:00 to 17:00 PHYS1200 in CSIT. Walk CSIT to KB is 7 minutes, buffer is 3.
 
@@ -236,14 +235,4 @@ that compresses an anchor to fit a stop is out of contract.
 
 ## 9. What is not implemented
 
-The planner in the prototype is a stub. It reads the anchors, computes gap durations, and places one study stop per usable interval with a fixed duration. It does not query rooms, does not
-walk the cost ladder, does not run the identity test, and has no repair path. Calling `repair` on it returns the plan it was given.
-
-What exists: anchor ingestion, gap arithmetic, the availability engine over the timetable, the building to building walk matrix, the four-state state machine, and the deviation events. What
-does not exist: the window solver, the ladder, the neighbour check, the identity test in code, and the instrumentation for the four metrics in section 1.
-
-So every number in this document is a design parameter or an illustration, and section 7 carries its own warning for that reason. The claim that repair changes fewer stops than full
-recompute remains a hypothesis. It is the first thing the comparison switch should test, before any interface work sits on top of it.
-
-Also deliberately absent: automatic attendance changes, multi-day learning of the tolerances (they start at defaults), and any booking beyond the claim and retract path for small groups.
-Those are boundaries of the design, not gaps in the prototype.
+The current browser prototype runs an editable sample day, supports validated and undoable edits, and demonstrates a limited timing adjustment. The general repair search, sameness test, expanded repair window, and remaining-day fallback are design work.

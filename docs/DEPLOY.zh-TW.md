@@ -227,3 +227,17 @@ cd /tmp/fresh-clone/frontend && npm ci && npm run build         # → 乾淨建�
 ```
 
 三塊都通過了，說明倉庫裡**沒有漏掉任何建置需要的東西**。
+
+
+## 連線示範
+
+手機端啟動後，開啟[四頁示範](http://localhost:5174/demo/)。內嵌 Find 與手機端共用瀏覽器來源，透過代理存取 API。獨立示範執行 `./scripts/serve-demo.sh`，預設連接埠為 5175。
+
+## 瀏覽器邏輯測試
+
+在儲存庫根目錄執行。第一組驗證瀏覽器內評分及 15 分鐘門檻。第二組驗證編輯檢查、復原和固定課程。
+
+```bash
+node scripts/test-personal-state.cjs
+node scripts/test-plan-edits.cjs
+```

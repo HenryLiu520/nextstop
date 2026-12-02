@@ -2,9 +2,7 @@
 
 **English** · [简体中文](day.zh-CN.md) · [繁體中文](day.zh-TW.md)
 
-One day, from three inputs to one published sequence. The numbers come from a worked Thursday and
-from measurements against the mock. The planner behind it is still a stub, and section 11 says which
-parts run.
+This guide describes the planning method used in the course design. The example uses synthetic classroom and travel data.
 
 ## 1. Three sources
 
@@ -102,18 +100,15 @@ priority, with the meal band as the hard edge that study fills around.
 
 Four filters run before a score exists, and one failed test ends that candidate.
 
-1. Free for the whole window, first minute to last.
+1. The room is continuously free for the chosen study interval.
 2. The account may enter. A card reader on a lab door removes every student outside that programme.
 3. A different room from the one just left.
-4. Reachable, with five minutes left to sit down.
+4. At least 15 minutes remain after both walks and the two two-minute buffers.
 
 About 200 rooms enter the scoring pass. The score has two halves: seven static factors on the room
 after a rejection discount, and a dynamic half built from the walk in, the walk out and the
 contiguous free time. A short window leans on the walk, a long window leans on the room. The
 factors, the weights and one worked example sit in [room-scoring.md](room-scoring.md).
-
-Cost, measured against the mock: 200 rooms, three windows, 600 evaluations, about 6 milliseconds.
-The filter pass is most of the reason, since it removes candidates before a single factor is read.
 
 ## 7. Publishing
 
@@ -141,8 +136,7 @@ removes both.
 A deviation arrives as a time and a building. A 20 minute overrun, a tap on 我晚了 and a missed bus
 normalise into that same pair, so repair has one entry point.
 
-Two stops count as the same station when three tests pass together: the purpose matches, the
-building matches, and the starts sit within 15 minutes. The comparison runs against the committed
+Two stops count as the same station when three tests pass together: purpose, type and subject match, the room stays in the same building or moves within four minutes' walk, and the start differs by no more than 15 minutes. The comparison runs against the committed
 plan, the version the student actually saw. That reference is what stops a slow drift of 14 minutes
 per repair from reporting itself as no change.
 
@@ -196,21 +190,4 @@ range the fusion expects.
 
 ## 11. What runs today
 
-Three states sit side by side in this document.
-
-| Part | State |
-|---|---|
-| Availability service, Spring Boot on 8080 | built, 27 tests passing |
-| Walk matrix, anchors, gap arithmetic | built |
-| Four-state machine | built |
-| Room scoring, seven factors and fusion | runs in the mock, about 6 ms for a day |
-| Planner behind the plan | a stub, one fixed study block per window |
-| Repair ladder, identity test, seam check | specified, implementation pending |
-
-The stub reads anchors, computes gap durations and places one study block of fixed length in every
-usable window. It queries no rooms and walks no ladder. Calling repair on it returns the plan it was
-handed.
-
-Read this document as the shape the pieces are meant to take. The availability engine underneath
-already answers the one question everything else depends on, and the day on screen today is built
-from real answers. The choice of room inside a window is the part still moving from mock to client.
+The repository runs a sample day with editing and undo, a room finder connected to the availability service, and personal room scoring. Travel and the two end buffers belong to the course planning method. Automatic calendar ingestion and full room-by-room planning from live inputs still require implementation. The final report records 31 passing backend tests on synthetic data. The current suite includes one additional test for expiring administrative updates.

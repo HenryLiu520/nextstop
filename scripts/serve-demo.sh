@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# 把原型当 app 跑起来：http://localhost:5173/ 与后端的 CORS 允许源一致
+# 单独运行演示，不占用桌面端或手机端的端口
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-PORT="${PORT:-5173}"
+PORT="${PORT:-5175}"
 echo "[demo] http://localhost:$PORT/  (目录 $ROOT/product/demo)"
-exec python3 -m http.server "$PORT" --directory "$ROOT/product/demo"
+exec python3 -m http.server "$PORT" --bind 127.0.0.1 --directory "$ROOT/product/demo"

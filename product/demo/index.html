@@ -512,6 +512,8 @@ const STR = {
   bookThis:{en:'Book this room',zh:'一键预约',tw:'一鍵預約'},
   removeItem:{en:'Remove this item',zh:'删掉这一项',tw:'刪掉這一項'},
   swapped:{en:'Moved to <b>{p}</b> · only this block changed',zh:'已换到 <b>{p}</b> · 只改了这一站',tw:'已換到 <b>{p}</b> · 只改了這一站'},
+  findLocal:{en:'Room search uses the local stack. Open /demo/ on the mobile client to connect it.',zh:'查找教室需要本地服务。请从移动端的 /demo/ 打开完整演示。',tw:'查找教室需要本機服務。請從手機版的 /demo/ 開啟完整示範。'},
+  fixedClass:{en:'To change a scheduled class in this demo, mark it skipped.',zh:'演示中，课表上的课只能标记为不参加。',tw:'示範中，課表上的課只能標記為不參加。'},
   minStudy:{en:'Study needs at least 15 minutes',zh:'自习至少需要15分钟',tw:'自習至少需要15分鐘'},
   undo:{en:'Undo',zh:'撤回',tw:'撤回'},
   skipped:{en:'Skipped · that time is now study',zh:'这节课不去了 · 这段时间当自习用',tw:'這節課不去了 · 這段時間當自習用'},
@@ -602,38 +604,21 @@ let WEEK=[], selDay=3;
 /* ================= helpers ================= */
 const main=document.getElementById('main');
 const mins=t2=>{const [h,m]=t2.split(':').map(Number);return h*60+m;};
+const htmlText = value => String(value).replace(/[&<>"']/g, char => ({
+  '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+})[char]);
 const Round5=m=>Math.round(m/5)*5;
 function shift(t2,d){let x=mins(t2)+d;x=Math.max(0,x);
   return String(Math.floor(x/60)).padStart(2,'0')+':'+String(x%60).padStart(2,'0');}
-function r10(t2){const m=Math.round(mins(t2)/10)*10;
-  return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');}
 const typeName=s=> s.type==='class'?t('typeClass') : s.type==='study'?t('typeStudy') :
-                    s.type==='eat'?t('typeEat') : s.type==='other' ? (s.label||t('typeOther')) : t('typeMeet');
+                    s.type==='eat'?t('typeEat') : s.type==='other' ? htmlText(s.label||t('typeOther')) : t('typeMeet');
 const sortStops=()=>S.stops.sort((a,b)=>a.start.localeCompare(b.start));
-const WALK=8;
-const MIN_STUDY_MINUTES = NextStopPersonal.MIN_STUDY_MINUTES;
-
-function fillGaps(){
-  sortStops();
-  const live=S.stops.filter(s=>s.status!=='dropped'&&s.status!=='skipped');
-  for(let i=1;i<live.length;i++){
-    const prev=live[i-1],next=live[i];
-    const free=mins(next.start)-mins(prev.end)-WALK;
-    if(free<MIN_STUDY_MINUTES) continue;
-    if(prev.type==='study'||prev.type==='eat'){ prev.end=r10(shift(next.start,-WALK)); }
-    else{
-      const st=r10(shift(prev.end,WALK)), en=r10(shift(next.start,-WALK));
-      if(mins(en)-mins(st)>=MIN_STUDY_MINUTES) S.stops.push({id:nextId++,type:'study',start:st,end:en,place:'nearby',status:'planned'});
-    }
-  }
-  sortStops();
-  refreshGaps();
-}
+const { isStudyDuration } = NextStopPersonal;
 
 /* 只重算行走间隔，不动任何站点。撤回时用它，保证恢复到原样 */
 function refreshGaps(){
   sortStops();
-  const now=S.stops.filter(s=>s.status!=='dropped');
+  const now=S.stops.filter(s=>isActive(s));
   S.gaps=[]; for(let i=1;i<now.length;i++){
     const w=Math.max(5,Math.round((mins(now[i].start)-mins(now[i-1].end))/5)*5);
     S.gaps.push('walk:'+w);
@@ -651,23 +636,21 @@ function refreshGaps(){
 const SENTENCES = [];
 
 function snapshotStops(){ return JSON.stringify(S.stops); }
-function restoreStops(json){
-  S.stops = JSON.parse(json); refreshGaps(); render();
-}
+const isActive = stop => stop.status !== 'dropped' && stop.status !== 'skipped';
 
 function findStop(a){
   if(!a) return null;
   const t = (a.stop != null) ? a.stop : (a.id != null ? a.id : a.start);
   if(t == null) return null;
-  if(/^\d+$/.test(String(t))) return S.stops.find(s=>String(s.id)===String(t));
-  if(TIME_OK.test(String(t))) return S.stops.find(s=>s.start===String(t) && s.status!=='dropped');
+  if(/^\d+$/.test(String(t))) return S.stops.find(s=>String(s.id)===String(t) && isActive(s));
+  if(TIME_OK.test(String(t))) return S.stops.find(s=>s.start===String(t) && isActive(s));
   return null;
 }
 
 /* 工具集 = 界面上能做的事。多一个少一个都要两边同时改。 */
 const TOOLS = {
   read_plan(a){
-    const list = S.stops.filter(s=>s.status!=='dropped')
+    const list = S.stops.filter(isActive)
       .map(s=>({id:s.id,start:s.start,end:s.end,type:s.type,place:s.place,label:s.label,status:s.status}));
     return {date:(a&&a.date)||'today', stops:list};
   },
@@ -676,37 +659,44 @@ const TOOLS = {
     const s=findStop(a);
     if(!s) return {error:'no such stop'};
     if(s.status==='done') return {error:'that block has passed'};
-    const bs=s.start, be=s.end;
-    if(a.shift) { s.start=r10(shift(s.start,a.shift)); s.end=r10(shift(s.end,a.shift)); }
-    if(a.start) s.start=r10(a.start);
-    if(a.end)   s.end=r10(a.end);
-    if(a.place) { s.place=a.place; if(s.status==='todo') s.status='planned'; }
-    if(a.label) s.label=a.label;
-    if(mins(s.end)<=mins(s.start)){ s.start=bs; s.end=be; return {error:'end before start'}; }
-    if(s.type==='study' && mins(s.end)-mins(s.start)<MIN_STUDY_MINUTES){ s.start=bs; s.end=be; return {error:'study requires 15 minutes'}; }
-    if(overlaps(s)){ s.start=bs; s.end=be; return {error:'that time is taken'}; }
-    refreshGaps(); render();
-    return {ok:true, stop:{start:s.start,end:s.end,type:s.type,place:s.place}};
+    if(s.type==='class' && s.src==='cal') return {error:'fixed class'};
+    const offset = a.shift || 0;
+    if ((a.start == null && mins(s.start) + offset < 0) ||
+        (a.end == null && mins(s.end) + offset >= 24 * 60)) return {error:'bad time'};
+
+    const changed = {
+      ...s,
+      start: a.start ?? shift(s.start, offset),
+      end: a.end ?? shift(s.end, offset),
+      place: a.place ?? s.place,
+      label: a.label ?? s.label,
+      status: a.place && s.status==='todo' ? 'planned' : s.status
+    };
+    const error = checkStopTime(changed);
+    if (error) return {error};
+    const rejection = s.type==='study' && changed.place!==s.place
+      ? (PLACE[s.place]?.en || s.place) : null;
+    Object.assign(s, changed);
+    return {ok:true, stop:{start:s.start,end:s.end,type:s.type,place:s.place}, rejection};
   },
 
   add_stop(a){
-    if(!a || !a.start) return {error:'start required'};
-    const st=r10(a.start), en=r10(a.end||shift(a.start,30));
-    if(mins(en)<=mins(st)) return {error:'end before start'};
-    if((a.type||'study')==='study' && mins(en)-mins(st)<MIN_STUDY_MINUTES) return {error:'study requires 15 minutes'};
-    const id=nextId++;
-    const fresh={id,type:a.type||'study',start:st,end:en,label:a.label,
+    const st=a.start, en=a.end ?? shift(a.start,30);
+    const fresh={id:nextId,type:a.type||'study',start:st,end:en,label:a.label,
                  place:a.place||'tbd',status:'planned',src:'self'};
-    if(overlaps(fresh)) return {error:'that time is taken'};
+    const error = checkStopTime(fresh);
+    if (error) return {error};
     S.stops.push(fresh);
-    refreshGaps(); render();
-    return {ok:true, id, start:st, end:en};
+    nextId++;
+    return {ok:true, id:fresh.id, start:st, end:en};
   },
 
   cancel_stop(a){
     const s=findStop(a);
     if(!s) return {error:'no such stop'};
-    s.status='dropped'; refreshGaps(); render();
+    if(s.status==='done') return {error:'that block has passed'};
+    if(s.type==='class' && s.src==='cal') return {error:'fixed class'};
+    s.status='dropped';
     return {ok:true, start:s.start};
   },
 
@@ -714,27 +704,31 @@ const TOOLS = {
     const s=findStop(a);
     if(!s) return {error:'no such stop'};
     if(s.type!=='class') return {error:'not a class'};
-    s.status='skipped'; refreshGaps(); render();
+    if(s.status==='done') return {error:'that block has passed'};
+    s.status='skipped';
     return {ok:true, start:s.start};
   },
 
-  undo(){ return {error:'nothing to undo'} }
+  undo(){ return undoPlanEdit(); }
 };
 
-/* 时间不能叠：叠了两块，列表就没有意义 */
-function overlaps(cand){
-  return S.stops.some(x=>{
-    if(x===cand) return false;
-    if(x.status==='dropped') return false;
-    return mins(cand.start) < mins(x.end) && mins(x.start) < mins(cand.end);
-  });
+function checkStopTime(stop) {
+  if (!TIME_OK.test(stop.start) || !TIME_OK.test(stop.end)) return 'bad time';
+  const start = mins(stop.start), end = mins(stop.end);
+  if (end <= start) return 'end before start';
+  if (stop.type === 'study' && !isStudyDuration(end - start)) return 'study requires 15 minutes';
+  const conflict = S.stops.some(other => other.id !== stop.id && isActive(other) &&
+    start < mins(other.end) && mins(other.start) < end);
+  return conflict ? 'that time is taken' : null;
 }
 
 /* 白名单 + 参数校验。未知工具、坏时间一律不进执行体。 */
 const TIME_OK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 function checkArgs(name,a){
-  a = a || {};
+  if (!Object.hasOwn(TOOLS, name)) return 'unknown tool';
+  if (a == null) a = {};
+  if (typeof a !== 'object' || Array.isArray(a)) return 'bad arguments';
   if(name==='change_stop' || name==='cancel_stop' || name==='skip_class'){
     const t=(a.stop != null) ? a.stop : (a.id != null ? a.id : a.start);
     if(t == null) return 'needs stop';
@@ -742,45 +736,83 @@ function checkArgs(name,a){
   }
   if(name==='add_stop'){
     if(!a.start || !TIME_OK.test(a.start)) return 'bad start';
-    if(a.end && !TIME_OK.test(a.end)) return 'bad end';
+    if(a.type != null && !['study','class','eat','meet','other'].includes(a.type)) return 'bad type';
   }
-  if(name==='change_stop'){
-    if(a.start && !TIME_OK.test(a.start)) return 'bad start';
-    if(a.end && !TIME_OK.test(a.end)) return 'bad end';
-    if(a.shift != null && !Number.isFinite(a.shift)) return 'bad shift';
+  if (name==='add_stop' || name==='change_stop') {
+    if(a.start != null && !TIME_OK.test(a.start)) return 'bad start';
+    if(a.end != null && !TIME_OK.test(a.end)) return 'bad end';
+    if(a.place != null && !Object.hasOwn(PLACE, a.place)) return 'bad place';
+    if(a.label != null && typeof a.label !== 'string') return 'bad label';
   }
-  if(name==='read_plan' || name==='undo') return null;
-  if(!TOOLS[name]) return 'unknown tool';
+  if (name==='change_stop' && a.shift != null && !Number.isInteger(a.shift)) return 'bad shift';
   return null;
 }
 
-function runTool(name,args){
+function executeTool(name,args){
   const bad=checkArgs(name,args);
   if(bad) return {error:bad};
-  if(name==='undo'){ if(undoGroup){ restoreStops(undoGroup); undoGroup=null; return {ok:true}; } return {error:'nothing to undo'}; }
   return TOOLS[name](args||{});
 }
 
-/* 一句话解出的所有调用算一次改动，撤销一次全退 */
-let undoGroup=null;
+/* 按钮和句子执行同样的校验。一个句子的所有编辑一起生效，一起撤回。 */
+let undoGroup = null;
+
+function undoPlanEdit() {
+  if (!undoGroup) return {error:'nothing to undo'};
+  S.stops = JSON.parse(undoGroup.before);
+  nextId = undoGroup.previousNextId;
+  for (const id of undoGroup.rejections) NextStopPersonal.undoRejection(id, undoGroup.profile);
+  undoGroup = null;
+  refreshGaps();
+  render();
+  return {ok:true};
+}
+
+function applyPlanEdits(calls) {
+  if (calls.some(call => call?.name === 'undo') && calls.length !== 1) {
+    return [{name:'undo', args:{}, result:{error:'undo must be used alone'}}];
+  }
+  const before = snapshotStops();
+  const previousNextId = nextId;
+  const results=[];
+  for (const call of calls) {
+    const name = call?.name;
+    const args = call?.args;
+    const result = executeTool(name, args);
+    results.push({name, args:args||{}, result});
+    if (result.error) {
+      S.stops = JSON.parse(before);
+      nextId = previousNextId;
+      return results;
+    }
+  }
+  if (!results.some(({name, result}) => name!=='undo' && result.ok)) return results;
+
+  const profile = NextStopPersonal.currentProfile();
+  const rejections = results.flatMap(({result}) => result.rejection
+    ? [NextStopPersonal.recordRejection(result.rejection, .5, profile)]
+    : []);
+  undoGroup = {before, previousNextId, profile, rejections};
+  refreshGaps();
+  render();
+  return results;
+}
+
+function runTool(name, args) {
+  return applyPlanEdits([{name, args}])[0].result;
+}
+
+function undoToast() {
+  undoPlanEdit();
+  hideToast();
+}
 
 function runCalls(sentence, calls){
-  const before=snapshotStops();
-  const results=[];
-  for(const c of calls){
-    const r=runTool(c.name, c.args);
-    results.push({name:c.name, args:c.args||{}, result:r});
-    if(r && r.error) break;
-  }
+  const results = applyPlanEdits(calls);
   SENTENCES.push({sentence, calls, results, source:'sentence', at:Date.now()});
-  const ok = results.filter(r=>r.result && r.result.ok).length;
-  if(ok){
-    undoGroup=before;
-    toast(describe(results), ()=>{ restoreStops(before); undoGroup=null; hideToast(); });
-  } else {
-    const err=(results.find(r=>r.result && r.result.error) || {}).result;
-    toast(errText(err && err.error));
-  }
+  const failure = results.find(({result}) => result.error);
+  if (failure) toast(errText(failure.result.error));
+  else toast(describe(results), undoGroup ? undoToast : null);
   return results;
 }
 
@@ -855,7 +887,7 @@ function fallbackParse(sentence, plan){
   if(/(back\b.*\bby\b|before|回到|前回|之前回)/.test(q) && times.length){
     const cap=times[times.length-1];
     const s=plan.filter(x=>x.type==='study' && mins(x.start)>=mins('11:00')).pop();
-    if(s && mins(cap)>mins(s.start)+20) return [{name:'change_stop',args:{stop:s.start,end:cap}}];
+    if(s && isStudyDuration(mins(cap)-mins(s.start))) return [{name:'change_stop',args:{stop:s.start,end:cap}}];
   }
 
   if(/move|push|shift|挪|改到|推到/.test(q) || (times.length>1 && kind==='study')){
@@ -873,7 +905,7 @@ function fallbackParse(sentence, plan){
       const next=plan.filter(x=>mins(x.start)>start).sort((a,b)=>mins(a.start)-mins(b.start))[0];
       const room=next ? mins(next.start)-start-10 : 120;
       const len=Math.min(mins(s.end)-mins(s.start), room);
-      if(len>=MIN_STUDY_MINUTES){
+      if(isStudyDuration(len)){
         const en=String(Math.floor((start+len)/60)).padStart(2,'0')+':'+String((start+len)%60).padStart(2,'0');
         return [{name:'change_stop',args:{stop:s.start,start:times[0],end:en}}];
       }
@@ -901,7 +933,9 @@ function errText(code){
   if(code==='study requires 15 minutes') return t('minStudy');
   if(code==='that time is taken') return t('askTaken');
   if(code==='no such stop') return t('askNoStop');
-  if(code==='end before start') return t('askBadTime');
+  if(['end before start','bad time','bad start','bad end','bad shift'].includes(code)) return t('askBadTime');
+  if(code==='that block has passed') return t('pastToast');
+  if(code==='fixed class') return t('fixedClass');
   if(offline()) return t('askOffline');
   return t('askNo');
 }
@@ -1150,143 +1184,13 @@ function renderMine(){
 }
 
 
-/* ================= 查找 + 评价 ================= */
-const API = 'http://localhost:8080';
-let REVIEW = null;          // { code, list }
-
-function fmtDay(d){ return d.toISOString().slice(0,10); }
-
-async function apiBuildings(){
-  const r = await fetch(API + '/api/buildings', {signal:AbortSignal.timeout(3000)});
-  if(!r.ok) throw new Error('buildings ' + r.status);
-  const data = await r.json();
-  return (Array.isArray(data)?data:data.buildings||[]).map(b=>typeof b==='string'?b:b.name).filter(Boolean);
-}
-
-async function apiFreeRooms(building, date, from, to){
-  const qs = new URLSearchParams({date, from, to});
-  if(building) qs.set('building', building);
-  const r = await fetch(API + '/api/availability?' + qs, {signal:AbortSignal.timeout(4000)});
-  if(!r.ok) throw new Error('availability ' + r.status);
-  const data = await r.json();
-  return (data.rooms||[]).filter(x=>x.status==='AVAILABLE' && x.matches);
-}
-
-async function apiToken(){
-  const saved = localStorage.getItem('ns.token');
-  if(saved) return saved;
-  const r = await fetch(API + '/api/auth/login', {
-    method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({username:'user1', password:'user123'}),
-    signal: AbortSignal.timeout(3000)
-  });
-  if(!r.ok) throw new Error('login ' + r.status);
-  const d = await r.json();
-  localStorage.setItem('ns.token', d.token);
-  return d.token;
-}
-
-async function apiReviews(code){
-  const r = await fetch(API + '/api/rooms/' + encodeURIComponent(code) + '/reviews',
-                        {signal:AbortSignal.timeout(3000)});
-  if(!r.ok) throw new Error('reviews ' + r.status);
-  return r.json();
-}
-
-const FIND = { building:'', date:fmtDay(new Date()), from:'09:00', to:'10:50',
-               rooms:null, busy:false, error:'', buildings:[] };
-
-function hh(from, i){ return String(from + i).padStart(2,'0') + ':00'; }
-function toOpts(){ const a=[]; for(let i=9;i<=20;i++) a.push(String(i).padStart(2,'0')+':50'); return a; }
-
+/* The embedded finder shares a browser origin with the full local demo. */
 function renderFind(){
-  /* 直接嵌老前端：查教室那张页面原样搬进来，数据由它自己调 /api */
-  main.innerHTML = `<iframe class="findframe" src="http://localhost:5174/?embed=1#/find" title="Find a room"></iframe>`;
-}
-
-async function runFind(){
-  if(FIND.busy) return;
-  FIND.busy = true; FIND.error = ''; renderFind();
-  try{
-    if(!FIND.buildings.length) FIND.buildings = await apiBuildings();
-    FIND.rooms = await apiFreeRooms(FIND.building, FIND.date, FIND.from, FIND.to);
-  }catch(e){ FIND.error = t('findFailed') + ' · ' + e.message; FIND.rooms = null; }
-  FIND.busy = false; renderFind();
-}
-
-const FACTORS = [['quiet','revQuiet'],['desk','revDesk'],['sockets','revSockets'],
-                 ['aircon','revAircon'],['space','revSpace'],['light','revLight']];
-
-function stars(key){
-  return `<label class="rl"><span>${t(key)}</span>
-    <input type="range" min="1" max="10" step="1" value="7"
-           oninput="this.nextElementSibling.textContent=this.value">
-    <b class="rv">7</b></label>`;
-}
-
-async function openReview(code){
-  REVIEW = { code, list:null, rating:8, dims:{quiet:7,desk:7,sockets:7,aircon:7,space:7,light:7} };
-  showSheet(`
-    <h3 class="rt">${code}</h3>
-    <p class="rs" id="revAvg">…</p>
-    <div id="revList"></div>
-    <div class="rform">
-      ${stars('revOverall').replace('value="7"','value="8"').replace('>7<','>8<')}
-      ${FACTORS.map(([k,key])=>stars(key).replace('oninput','data-k="'+k+'" oninput')).join('')}
-      <textarea id="revBody" rows="3" placeholder="${t('revBody')}"></textarea>
-      <label class="rfile"><input type="file" accept="image/*" multiple id="revPhoto">${t('revPhoto')}</label>
-      <div class="rbtn" id="revGo" onclick="submitReview()">${t('revSave')}</div>
-    </div>`);
-  try{
-    const d = await apiReviews(code);
-    REVIEW.list = d;
-    const el = document.getElementById('revAvg');
-    if(el) el.textContent = d.count ? `${d.average} / 10 · ` + t('revCount',{n:d.count}) : t('revNone');
-    const box = document.getElementById('revList');
-    if(box){
-      box.innerHTML = (d.items||[]).map(r=>`
-        <div class="ritem">
-          <div class="rrow"><b>${r.author}</b><span>${r.rating}/10</span></div>
-          <p>${r.body}</p>
-          ${r.dimensions?`<div class="rchips">${Object.entries(r.dimensions).map(([k,v])=>{
-              const f=FACTORS.find(x=>x[0]===k); return `<span>${f?t(f[1]):k} ${v}</span>`;}).join('')}</div>`:''}
-          ${(r.photos&&r.photos.length)?`<div class="rphotos">${r.photos.map(p=>`<img src="${API}${p.url}" alt="">`).join('')}</div>`:''}
-        </div>`).join('');
-    }
-  }catch(e){
-    const el = document.getElementById('revAvg'); if(el) el.textContent = e.message;
-  }
-}
-
-async function submitReview(){
-  const btn = document.getElementById('revGo');
-  if(!btn || btn.dataset.busy) return;
-  btn.dataset.busy = '1';
-  const rating = Number(document.querySelector('.rform input[type=range]').value);
-  const dims = {};
-  document.querySelectorAll('.rform input[data-k]').forEach(el=>{ dims[el.dataset.k] = Number(el.value); });
-  const body = document.getElementById('revBody').value.trim();
-  try{
-    const token = await apiToken();
-    const r = await fetch(API + '/api/rooms/' + encodeURIComponent(REVIEW.code) + '/reviews', {
-      method:'POST',
-      headers:{'Content-Type':'application/json', Authorization:'Bearer ' + token},
-      body: JSON.stringify({ rating, body, dimensions: dims })
-    });
-    const data = await r.json();
-    if(!r.ok) throw new Error(data.message || ('review ' + r.status));
-    const files = document.getElementById('revPhoto').files;
-    for(const f of Array.from(files).slice(0,3)){
-      const form = new FormData(); form.append('file', f);
-      await fetch(API + '/api/reviews/' + data.id + '/photos', {
-        method:'POST', headers:{ Authorization:'Bearer ' + token }, body: form });
-    }
-    closeSheet();
-    toast(t('revSaved'));
-    await openReview(REVIEW.code);
-  }catch(e){
-    btn.textContent = e.message;
-    btn.dataset.busy = '';
+  const locale = encodeURIComponent(LANG);
+  if (location.pathname.startsWith('/demo/')) {
+    main.innerHTML = `<iframe class="findframe" src="/?embed=1&lang=${locale}#/find" title="Find a room"></iframe>`;
+  } else {
+    main.innerHTML = `<p class="note">${t('findLocal')}</p>`;
   }
 }
 
@@ -1360,7 +1264,6 @@ function blockSheet(id,ev){
   const s=S.stops.find(x=>x.id===id);
   if(!s) return;
   if(s.status==='done'){ toast(t('pastToast')); return; }   /* 过去的格子只给反馈，不给改 */
-  const L=lvlOf(s);
   /* 其他类事件（吃饭、打球、取快递）：改时间、换地点、删掉 */
   if(s.type==='eat' || s.type==='other'){
     showSheet('<h3>'+s.start+'–'+s.end+' &middot; '+typeName(s)+'</h3><div class="tlist">'+
@@ -1376,10 +1279,8 @@ function blockSheet(id,ev){
   }
   let rows='';
   if(s.type==='class'){
-    rows='<div class="trow" onclick="skipStop('+id+')">'+t('skipThis')+'<span class="tw">'+t('skipNote')+'</span></div>'+
-      '<div class="trow" onclick="swapStop('+id+')">'+t('changePlace')+'<span class="tw">'+P(s.place)+'</span></div>'+
-      [[-30,'moveEarlier'],[-15,'moveEarlier15'],[15,'moveLater15'],[30,'moveLater']].map(([d,k])=>
-        '<div class="trow" onclick="moveStop('+id+','+d+')">'+t(k)+'<span class="tw">'+shift(s.start,d)+'</span></div>').join('');
+    rows='<div class="trow" onclick="skipStop('+id+')">'+t('skipThis')+'<span class="tw">'+t('skipNote')+'</span></div>';
+    if (s.src!=='cal') rows+='<div class="trow" onclick="timeSheet('+id+')">'+t('editTime')+'</div>';
   } else if(s.type==='study'){
     rows='<div class="trow" onclick="swapStop('+id+')">'+t('swap')+'<span class="tw">'+P(s.place)+'</span></div>'+
       [[-15,'moveEarlier15'],[15,'moveLater15']].map(([d,k])=>
@@ -1388,7 +1289,7 @@ function blockSheet(id,ev){
     /* 见面的时间由对方定，这里只保留一步：删掉 */
     rows='';
   }
-  rows+='<div class="trow" onclick="dropStop('+id+')">'+t('removeItem')+'</div>';
+  if (s.type!=='class' || s.src!=='cal') rows+='<div class="trow" onclick="dropStop('+id+')">'+t('removeItem')+'</div>';
   showSheet('<h3>'+s.start+'–'+s.end+' &middot; '+typeName(s)+'</h3><div class="tlist">'+rows+'</div>'+
     '<div class="sheetrow"><span class="btn" onclick="closeSheet()">'+t('cancel')+'</span></div>');
 }
@@ -1421,12 +1322,7 @@ function swapStop(id){
 function nextBatch(id){ batchCount++; if(batchCount>2){ closeSheet(); batchCount=0; return; }
   eatIdx=(eatIdx+3)%EAT_POOL.length; swapStop(id); }
 function pickSwap(id,place){
-  const s=S.stops.find(x=>x.id===id);
-  const before=s.place;
-  const rejectionId = s.type==='study' && before!==place ? NextStopPersonal.recordRejection((PLACE[before] && PLACE[before].en) || before, .5) : null;
-  s.place=place; if(s.status==='todo') s.status='planned';
-  fillGaps(); closeSheet(); render();
-  toast(t('swapped',{p:P(place)}),()=>{if(rejectionId) NextStopPersonal.undoRejection(rejectionId);s.place=before;fillGaps();render();hideToast();});
+  editStop('change_stop', {stop:id, place}, t('swapped',{p:P(place)}));
 }
 function bookStop(id){
   const s=S.stops.find(x=>x.id===id);
@@ -1441,20 +1337,22 @@ function unbook(id){
   toast(t('unbookToast'),()=>{s.booking='done';s.place=bp||'room2';render();hideToast();});
 }
 function skipStop(id){
-  const s=S.stops.find(x=>x.id===id); const before=s.status;
-  s.status='skipped'; fillGaps(); sortStops(); render();
-  toast(t('skipped'),()=>{s.status=before;fillGaps();render();hideToast();});
+  editStop('skip_class', {stop:id}, t('skipped'));
 }
 function moveStop(id,d){
-  const s=S.stops.find(x=>x.id===id); const bs=s.start,be=s.end;
-  s.start=r10(shift(s.start,d)); s.end=r10(shift(s.end,d));
-  fillGaps(); closeSheet(); render();
-  toast(`${s.start}–${s.end}`,()=>{s.start=bs;s.end=be;fillGaps();render();hideToast();});
+  editStop('change_stop', {stop:id, shift:d}, ({stop}) => `${stop.start}–${stop.end}`);
 }
 function dropStop(id){
-  const s=S.stops.find(x=>x.id===id); const before=s.status;
-  s.status='dropped'; fillGaps(); closeSheet(); render();
-  toast(t('removeItem'),()=>{s.status=before;fillGaps();render();hideToast();});
+  editStop('cancel_stop', {stop:id}, t('removeItem'));
+}
+function editStop(name, args, message) {
+  const result = runTool(name, args);
+  if (result.error) {
+    toast(errText(result.error));
+    return;
+  }
+  closeSheet();
+  toast(typeof message === 'function' ? message(result) : message, undoToast);
 }
 function endDay(){ S.ended=true; render(); toast(t('endedToast'),()=>{S.ended=false;render();hideToast();}); }
 function unEnd(){ S.ended=false; render(); hideToast(); }
@@ -1464,19 +1362,10 @@ function extend(){
   toast(t('extended',{t:'18:50'}),()=>{last.end=before;render();hideToast();});
 }
 function applyDeviation(lateMin){
-  closeSheet();
   const now=S.stops.find(x=>x.status==='now')||S.stops[1];
-  const before=now.end;
-  now.end=r10(shift(now.end,-lateMin));
-  render();
-  toast(t('repairToast',{t:now.end}),()=>{now.end=before;render();hideToast();},
-        ()=>{now.end=before;fullRecompute(lateMin);},t('seeRecompute'));
-}
-function fullRecompute(d){
-  const idx=S.stops.findIndex(x=>x.status==='now'); let n=0;
-  for(let i=idx;i<S.stops.length;i++){ if(i>idx) S.stops[i].start=shift(S.stops[i].start,-d);
-    S.stops[i].end=shift(S.stops[i].end,-d); n++; }
-  render(); toast(t('recomputeToast',{n}),()=>location.reload());
+  if (now?.type !== 'study') return;
+  const end = shift(now.end, -lateMin);
+  editStop('change_stop', {stop:now.id, end}, t('repairToast',{t:end}));
 }
 function pickTime(which){
   const cur=which==='start'?S.started:S.ends;
@@ -1496,7 +1385,7 @@ function addSheet(){
     `</div>`+
     (addType==='other'
       ? `<div style="margin:12px 0 4px;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)">${t('otherName')}</div>
-         <input id="aName" value="${addName||''}" placeholder="${t('otherPh')}" style="width:100%;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;font-family:inherit;font-size:13.5px">
+         <input id="aName" value="${htmlText(addName)}" placeholder="${t('otherPh')}" style="width:100%;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px;font-family:inherit;font-size:13.5px">
          <div class="ex" style="margin-top:8px">${quick.map(q=>`<b onclick="addName='${q}';addSheet()">${q}</b>`).join('')}</div>`
       : '')+
     `<div style="display:flex;gap:8px;margin:14px 0">
@@ -1507,14 +1396,11 @@ function addSheet(){
 }
 function doAdd(){
   const st=document.getElementById('aStart').value, en=document.getElementById('aEnd').value;
-  if(addType==='study' && mins(en)-mins(st)<MIN_STUDY_MINUTES){ toast(t('minStudy')); return; }
   const nameEl=document.getElementById('aName'); if(nameEl) addName=nameEl.value.trim();
-  const pl=addType==='study'?'nearby':'tbd';
-  const item={id:nextId++,type:addType,start:st,end:en,place:pl,status:'planned',src:'self'};
-  if(addType==='other') item.label=addName||t('typeOther');
-  S.stops.push(item);
-  fillGaps(); closeSheet(); render();
-  setTimeout(()=>toast(t('addToast',{t:st+'–'+en}),()=>{S.stops.pop();fillGaps();render();hideToast();}),20);
+  editStop('add_stop', {
+    start:st, end:en, type:addType, place:addType==='study'?'nearby':'tbd',
+    label:addType==='other' ? addName : undefined
+  }, t('addToast',{t:st+'–'+en}));
 }
 function planPreview(){
   const v=(document.getElementById('inp').value||'').trim();

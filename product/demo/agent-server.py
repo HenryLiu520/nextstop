@@ -24,16 +24,14 @@ cancel_stop(stop)
 skip_class(stop)                   only accepts a class
 undo()
 
-Rules: prefer the smallest edit that satisfies the sentence. A class may be skipped
-only when the sentence says the student will not attend. Times are 24 hour HH:MM. A class may be skipped or moved, never deleted or
-rebuilt. Preserve everything the sentence does not mention. Return {"calls":[]} only
-when nothing in the plan matches the sentence. If the target is ambiguous, pick the
-stop the sentence most plausibly names and say so through the args you choose. If the
-four actions cannot express the request, return the closest single intent they can.
+Rules: prefer the smallest edit that satisfies the sentence. Skip a timetable class only
+when the sentence explicitly says the student will not attend. Its time and location
+are fixed. Times are 24 hour HH:MM. Preserve every stop the sentence does not mention.
+Return {"calls":[]} if the target is ambiguous or the request is outside the four edits.
+Use undo by itself.
 
-Context: the plan below is the only day available. Read "today", "tomorrow" and
-"this afternoon" as this plan. A place named in words ("the lab", "the library") may
-be passed to change_stop as place, even when the code is unknown."""
+Context: the plan below is the only day available. Use only place codes shown in the plan.
+If the sentence asks about another day, return {"calls":[]}."""
 
 
 def build_prompt(sentence, plan):

@@ -227,3 +227,17 @@ cd /tmp/fresh-clone/frontend && npm ci && npm run build         # → 干净构�
 ```
 
 三块都过了，说明仓库里**没有漏掉任何构建需要的东西**。
+
+
+## 联机演示
+
+移动端启动后，打开[四页演示](http://localhost:5174/demo/)。内嵌 Find 与移动端共用浏览器来源，并通过代理访问 API。独立演示运行 `./scripts/serve-demo.sh`，默认端口为 5175。
+
+## 浏览器逻辑测试
+
+在仓库根目录执行。第一组验证浏览器内评分和 15 分钟门槛。第二组验证编辑校验、撤销和固定课程。
+
+```bash
+node scripts/test-personal-state.cjs
+node scripts/test-plan-edits.cjs
+```

@@ -246,3 +246,17 @@ cd /tmp/fresh-clone/frontend && npm ci && npm run build         # → builds cle
 
 All three succeeded on a clean clone, so nothing needed by the build is missing from the
 repository.
+
+
+## Connected demo
+
+With the mobile client running, open [the four-tab demo](http://localhost:5174/demo/). Find shares the mobile client's origin and proxies requests to the API. The static preview runs separately with `./scripts/serve-demo.sh` on port 5175.
+
+## Browser logic tests
+
+Run these commands from the repository root. The first suite covers browser-local scoring and the 15-minute threshold. The second covers validated editing, undo and fixed classes.
+
+```bash
+node scripts/test-personal-state.cjs
+node scripts/test-plan-edits.cjs
+```

@@ -205,7 +205,8 @@ const dict = {
 }
 
 export const LANG_NAMES = { en: 'EN', zh: '简', tw: '繁' }
-export const lang = ref(localStorage.getItem('ec.lang') || 'en')
+const embeddedLocale = new URLSearchParams(location.search).get('lang')
+export const lang = ref(Object.hasOwn(dict, embeddedLocale) ? embeddedLocale : localStorage.getItem('ec.lang') || 'en')
 
 export function setLang(l) {
   lang.value = l
